@@ -1,5 +1,7 @@
 """Browser dashboard delivery tests."""
 
+# ruff: noqa: I001
+
 from fastapi.testclient import TestClient
 
 from quantlab.main import app
