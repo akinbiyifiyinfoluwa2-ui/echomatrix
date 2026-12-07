@@ -11,7 +11,7 @@ QuantLab's first provider connection test targets the Capital.com **demo** API h
 
 The test reports only whether authentication and the market-data request succeeded. It never returns account balances, account identifiers, session tokens, API keys, or passwords.
 
-The implementation does not call order, position, working-order, account-switching, account-top-up, or other dealing endpoints. QuantLab does not implement live Capital.com connectivity in this milestone. The dashboard button is explicitly labelled **Test demo connection**.
+The implementation does not call order, position, working-order, account-switching, account top-up, or other dealing endpoints. QuantLab does not implement live Capital.com connectivity in this milestone. The dashboard button is explicitly labelled **Test demo connection**.\n\n**Important key-permission limitation:** Capital.com states that its generated API keys currently have trading privileges and that read-only API keys are not available. QuantLab restricts its own code path to read-only calls, but the underlying key itself is not a read-only credential. Use a demo account for this integration and do not assume the API key is harmless if exposed.
 
 Capital.com documents a 10-minute session lifetime and a limit of one new session per second per API key. Avoid repeated manual testing; rate-limit responses are surfaced as a safe status.
 
