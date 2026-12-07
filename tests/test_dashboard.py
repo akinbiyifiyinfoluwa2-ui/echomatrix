@@ -18,3 +18,6 @@ def test_dashboard_is_served_without_external_assets() -> None:
     assert "https://" not in response.text
     assert "localStorage" not in response.text
     assert "sessionStorage" not in response.text
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
