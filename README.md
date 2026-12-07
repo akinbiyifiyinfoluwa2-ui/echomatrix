@@ -15,7 +15,7 @@ QuantLab is being rebuilt from a fresh baseline. Its first releases focus on rel
 | Level | Scope | Status |
 |---|---|---|
 | 1 | Foundation and architecture | In progress |
-| 2 | Core infrastructure | Not started |
+| 2 | Core infrastructure | In progress |
 | 3 | Market-data connectivity | Not started |
 | 4 | Intelligence and analytics engine | Not started |
 | 5 | Strategy laboratory and backtesting | Not started |
@@ -27,8 +27,20 @@ QuantLab is being rebuilt from a fresh baseline. Its first releases focus on rel
 
 See the [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [data model](docs/DATA_MODEL.md), and [verification plan](docs/VERIFICATION.md).
 
-## Important deployment note
-This repository is public. Never commit API keys, passwords, tokens, private account identifiers, production database URLs, or encryption keys. Public visibility does not itself provide a secrets manager.
+## Run locally
+Requires Python 3.12 or newer.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+uvicorn quantlab.main:app --reload
+```
+
+The service exposes `/healthz`, `/readyz`, and `/api/v1/system`. Copy `.env.example` to `.env` only for local configuration; never put credentials in Git.
+
+## Public repository warning
+Never commit API keys, passwords, tokens, private account identifiers, production database URLs, or encryption keys. Public visibility does not itself provide a secrets manager.
 
 ## Licence
 No open-source licence has been selected yet. Until one is added, normal copyright applies; public visibility does not itself grant permission to reuse the code.
