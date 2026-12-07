@@ -1,0 +1,20 @@
+"""Browser dashboard delivery tests."""
+
+from fastapi.testclient import TestClient
+
+from quantlab.main import app
+
+
+client = TestClient(app)
+
+
+def test_dashboard_is_served_without_external_assets() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "QuantLab" in response.text
+    assert "/api/v1/admin/login" in response.text
+    assert "/api/v1/admin/credentials/" in response.text
+    assert "https://" not in response.text
+    assert "localStorage" not in response.text
+    assert "sessionStorage" not in response.text
