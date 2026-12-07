@@ -1,0 +1,41 @@
+# Security and Secrets — Level 1
+
+## Threat model
+QuantLab may eventually hold user accounts, API credentials, market data, and research outputs. Treat the repository, browser, logs, CI output, and support exports as potentially visible to others.
+
+## Non-negotiable controls
+1. **No secrets in Git.** Never commit environment files containing values, tokens, passwords, private keys, cookies, or database URLs.
+2. **Backend-only provider credentials.** The browser must never receive provider secrets, even temporarily.
+3. **Write-only secret handling.** After a credential is saved, return only metadata such as provider, label, safe suffix where appropriate, validation status, and last-tested time. Never provide a read-back endpoint.
+4. **Encryption at rest.** If credentials are persisted, encrypt them with authenticated encryption using a key held outside the database and outside source control. Key rotation and recovery must be designed before production.
+5. **Redaction.** Remove credentials, authorization headers, query-string tokens, and sensitive account data from application logs, traces, error reports, and CI output.
+6. **Least privilege.** Use read-only provider scopes wherever available. Live trading permissions are not requested or stored in the initial system.
+7. **Transport security.** Production traffic must use HTTPS. Database connections must use TLS where supported.
+8. **Input validation.** Validate provider responses and all user-supplied symbols, timeframes, strategy parameters, and URLs. Do not allow arbitrary URL fetching from the dashboard.
+9. **Access control.** Enforce authorization server-side for every user-owned resource. UI hiding is not authorization.
+10. **Dependency hygiene.** Pin dependencies, review advisories, and update through tested changes.
+
+## Secret lifecycle
+- User submits a provider credential over HTTPS.
+- Backend validates its format and, where safe, performs a minimal read-only connection test.
+- Backend encrypts it before persistence.
+- API response confirms save/test status only; plaintext is discarded from application state as soon as practical.
+- Provider adapter decrypts only at the point of use.
+- Logs and errors are redacted.
+- Deletion removes the encrypted credential and associated metadata according to the retention policy.
+
+## Public repository controls
+- Keep only examples with clearly fake placeholders in environment example files.
+- Add environment files, local databases, credential exports, and build artefacts to ignore rules.
+- Enable secret scanning and push protection where available.
+- Review all branches, tags, releases, and historical commits before treating a repository reset as a security purge. Replacing current branch contents does not erase old Git objects or other refs.
+- If a real secret is ever committed, revoke/rotate it immediately. History rewriting alone is not a substitute for rotation.
+
+## Initial permission model
+- Market data: read-only.
+- Broker account data: optional read-only, only after explicit user connection.
+- Paper portfolio: create/update simulated positions only.
+- Live order execution: disabled by design in the initial release.
+- Administrative actions: restricted and audited.
+
+This document is a baseline, not a claim that a production security audit has passed.
