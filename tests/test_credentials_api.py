@@ -19,7 +19,7 @@ def test_credential_status_returns_metadata_only(monkeypatch) -> None:
     headers = _auth(monkeypatch)
     monkeypatch.setattr(
         "quantlab.main.load_credentials",
-        lambda _settings: {"gemini": {"api_key": "must-never-be-returned"}},
+        AsyncMock(return_value={"gemini": {"api_key": "must-never-be-returned"}}),
     )
     response = client.get("/api/v1/admin/credentials", headers=headers)
     assert response.status_code == 200
@@ -52,7 +52,7 @@ def test_save_provider_credentials_is_write_only(monkeypatch, caplog) -> None:
 
 def test_save_provider_credentials_rejects_invalid_fields(monkeypatch) -> None:
     headers = _auth(monkeypatch)
-    monkeypatch.setattr("quantlab.main.load_credentials", lambda _settings: {})
+    monkeypatch.setattr("quantlab.main.load_credentials", AsyncMock(return_value={}))
     response = client.put(
         "/api/v1/admin/credentials/gemini",
         headers=headers,
