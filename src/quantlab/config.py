@@ -1,6 +1,6 @@
 """Validated, non-secret application configuration."""
 
-from dataclasses import dataclass
+import dataclasses
 import os
 
 
@@ -8,7 +8,7 @@ _ALLOWED_ENVIRONMENTS = {"development", "test", "production"}
 _ALLOWED_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
 
-@dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class Settings:
     """Runtime settings. Secret credentials are deliberately not represented here."""
 
