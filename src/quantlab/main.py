@@ -1,9 +1,11 @@
 """HTTP application entry point for QuantLab."""
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
 from quantlab import __version__
 from quantlab.config import get_settings
+from quantlab.database import probe_database
 
 settings = get_settings()
 
@@ -25,9 +27,14 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/readyz", tags=["operations"])
-async def readiness_check() -> dict[str, str]:
-    """Report application readiness; dependency checks will be added with infrastructure."""
-    return {"status": "ready"}
+async def readiness_check() -> dict[str, str] | JSONResponse:
+    """Report readiness only when the configured database can be reached."""
+    if not await probe_database(settings):
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "dependency": "supabase"},
+        )
+    return {"status": "ready", "dependency": "supabase"}
 
 
 @app.get("/api/v1/system", tags=["system"])
@@ -37,4 +44,5 @@ async def system_info() -> dict[str, str]:
         "service": "quantlab-api",
         "version": __version__,
         "environment": settings.environment,
+        "database_configured": str(settings.supabase_configured).lower(),
     }
