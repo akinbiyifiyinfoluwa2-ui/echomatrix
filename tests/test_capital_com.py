@@ -4,7 +4,8 @@ import asyncio
 
 import httpx
 
-from quantlab.capital_com import CapitalComConnectionError, test_connection as verify_connection
+from quantlab.capital_com import CapitalComConnectionError
+from quantlab.capital_com import test_connection as verify_connection
 
 
 class FakeResponse:
@@ -73,7 +74,7 @@ def test_capital_com_connection_uses_demo_read_only_calls(monkeypatch):
 
 def test_capital_com_rejects_missing_credentials():
     try:
-        asyncio.run(test_connection({"api_key": "fake"}))
+        asyncio.run(verify_connection({"api_key": "fake"}))
     except CapitalComConnectionError as exc:
         assert str(exc) == "credentials_invalid"
     else:
@@ -88,7 +89,7 @@ def test_capital_com_maps_authentication_failure(monkeypatch):
     monkeypatch.setattr("quantlab.capital_com.httpx.AsyncClient", UnauthorizedClient)
     try:
         asyncio.run(
-            test_connection(
+            verify_connection(
                 {"api_key": "fake-api-key", "identifier": "fake-user", "password": "fake-password"}
             )
         )
