@@ -118,3 +118,29 @@ def test_credential_status_fails_closed_when_storage_is_unavailable(monkeypatch)
     assert response.status_code == 503
     assert response.json()["detail"] == "Credential storage is unavailable"
     assert "internal detail" not in response.text
+
+
+def test_credential_write_rejects_unauthenticated_request() -> None:
+    response = client.put(
+        "/api/v1/admin/credentials/gemini",
+        json={"credentials": {"api_key": "fake"}},
+    )
+    assert response.status_code == 401
+
+
+def test_cookie_credential_write_requires_csrf_token(monkeypatch) -> None:
+    monkeypatch.setenv("QUANTLAB_ADMIN_TOKEN", "admin-test-token")
+    from quantlab.main import app
+
+    browser = TestClient(app)
+    login = browser.post(
+        "/api/v1/admin/login",
+        headers={"Origin": "http://testserver"},
+        json={"password": "admin-test-token"},
+    )
+    assert login.status_code == 200
+    response = browser.put(
+        "/api/v1/admin/credentials/gemini",
+        json={"credentials": {"api_key": "fake"}},
+    )
+    assert response.status_code == 403
