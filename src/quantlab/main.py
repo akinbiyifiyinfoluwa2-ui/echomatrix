@@ -68,7 +68,9 @@ async def system_info() -> dict[str, str]:
 
 
 @app.post("/api/v1/admin/login", tags=["administration"])
-async def admin_login(payload: AdminLogin, request: Request, response: Response) -> dict[str, bool | str]:
+async def admin_login(
+    payload: AdminLogin, request: Request, response: Response
+) -> dict[str, bool | str]:
     """Exchange the administrator password for an HttpOnly browser session."""
     expected_origin = str(request.base_url).rstrip("/")
     supplied_origin = request.headers.get("origin", "").rstrip("/")
@@ -105,13 +107,16 @@ async def admin_login(payload: AdminLogin, request: Request, response: Response)
 
 @app.post("/api/v1/admin/logout", tags=["administration"])
 async def admin_logout(
-    request: Request,
     response: Response,
     _: None = Depends(require_admin),
 ) -> dict[str, bool]:
     """End the current browser session."""
-    response.delete_cookie(SESSION_COOKIE, path="/", secure=_secure_cookie(), httponly=True, samesite="strict")
-    response.delete_cookie(CSRF_COOKIE, path="/", secure=_secure_cookie(), httponly=False, samesite="strict")
+    response.delete_cookie(
+        SESSION_COOKIE, path="/", secure=_secure_cookie(), httponly=True, samesite="strict"
+    )
+    response.delete_cookie(
+        CSRF_COOKIE, path="/", secure=_secure_cookie(), httponly=False, samesite="strict"
+    )
     return {"authenticated": False}
 
 
