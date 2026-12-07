@@ -114,6 +114,10 @@ def _load(settings: Settings) -> dict[str, dict[str, str]]:
         raise VaultStorageError("Stored credential document is invalid") from exc
     if not isinstance(document, dict):
         raise VaultStorageError("Stored credential document must be an object")
+    try:
+        _validate_credentials(document)
+    except ValueError as exc:
+        raise VaultStorageError("Stored credential document failed validation") from exc
     return document
 
 
