@@ -77,7 +77,10 @@ async def admin_login(
     supplied_origin = request.headers.get("origin", "").rstrip("/")
     admin_password = get_settings().admin_token
     if supplied_origin != expected_origin:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid request origin")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid request origin",
+        )
     client_key = request.client.host if request.client else "unknown"
     if not login_allowed(client_key):
         raise HTTPException(
