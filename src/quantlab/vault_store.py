@@ -112,7 +112,12 @@ def _load(settings: Settings) -> dict[str, dict[str, str]]:
         raise VaultStorageError("Stored credential document is malformed")
     try:
         document = json.loads(decrypt_document(ciphertext, settings.vault_key))
-    except (VaultConfigurationError, UnicodeDecodeError, json.JSONDecodeError, AttributeError) as exc:
+    except (
+        VaultConfigurationError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        AttributeError,
+    ) as exc:
         raise VaultStorageError("Stored credential document is invalid or unauthenticated") from exc
     if not isinstance(document, dict):
         raise VaultStorageError("Stored credential document must be an object")
