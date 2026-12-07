@@ -2,7 +2,7 @@
 
 from secrets import compare_digest
 
-from fastapi import HTTPException, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from quantlab.config import get_settings
@@ -11,11 +11,10 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def require_admin(
-    credentials: HTTPAuthorizationCredentials | None = None,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> None:
     """Reject requests unless they present the configured server-side admin token."""
-    settings = get_settings()
-    expected = settings.admin_token
+    expected = get_settings().admin_token
     supplied = credentials.credentials if credentials else None
     if not expected or not supplied or not compare_digest(supplied, expected):
         raise HTTPException(
