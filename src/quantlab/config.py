@@ -2,7 +2,7 @@
 
 import dataclasses
 import os
-from urllib.parse import urlparse
+import urllib.parse
 
 
 _ALLOWED_ENVIRONMENTS = {"development", "test", "production"}
@@ -37,7 +37,7 @@ def get_settings() -> Settings:
     if bool(supabase_url) != bool(supabase_secret_key):
         raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured together")
     if supabase_url:
-        parsed = urlparse(supabase_url)
+        parsed = urllib.parse.urlparse(supabase_url)
         if parsed.scheme != "https" or not parsed.netloc.endswith(".supabase.co"):
             raise ValueError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
