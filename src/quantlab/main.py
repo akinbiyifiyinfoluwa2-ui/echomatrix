@@ -41,6 +41,22 @@ async def dashboard() -> FileResponse:
     return FileResponse(dashboard_file, media_type="text/html")
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Apply baseline browser security headers to dashboard and API responses."""
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+        "img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+        "form-action 'self'; frame-ancestors 'none'"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
 class AdminLogin(BaseModel):
     """Administrator password submitted over HTTPS."""
 
