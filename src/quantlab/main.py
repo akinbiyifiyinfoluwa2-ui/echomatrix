@@ -1,10 +1,11 @@
 """HTTP application entry point for QuantLab."""
 
 from logging import getLogger
+from pathlib import Path
 from secrets import compare_digest, token_urlsafe
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from quantlab import __version__
@@ -31,6 +32,13 @@ app = FastAPI(
     version=__version__,
     description="Read-only financial research and analytics API.",
 )
+
+
+@app.get("/", include_in_schema=False)
+async def dashboard() -> FileResponse:
+    """Serve the self-contained, mobile-friendly administration dashboard."""
+    dashboard_file = Path(__file__).resolve().parent / "static" / "index.html"
+    return FileResponse(dashboard_file, media_type="text/html")
 
 
 class AdminLogin(BaseModel):
