@@ -7,10 +7,10 @@ from cryptography.fernet import Fernet
 
 from quantlab.config import Settings
 from quantlab.vault_store import (
+    VaultStorageError,
     _delete,
     _load,
     _save,
-    VaultStorageError,
 )
 
 
@@ -44,7 +44,7 @@ def test_save_persists_ciphertext_not_plaintext(monkeypatch: pytest.MonkeyPatch)
 
 def test_load_decrypts_server_side_document(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = _settings()
-    document = {"capital_com": {"api_key": "fake", "identifier": "demo"}}
+    document = {"capital_com": {"api_key": "fake", "identifier": "demo", "password": "fake"}}
     from quantlab.vault import encrypt_document
 
     ciphertext = encrypt_document(json.dumps(document).encode(), settings.vault_key)
@@ -96,6 +96,11 @@ def test_save_rejects_blank_provider_fields() -> None:
         _save(_settings(), {"gemini": {"api_key": "  "}})
 
 
+def test_save_rejects_non_object_document() -> None:
+    with pytest.raises(ValueError, match="must be an object"):
+        _save(_settings(), [])
+
+
 def test_load_rejects_decrypted_document_with_unknown_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -112,3 +117,14 @@ def test_load_rejects_decrypted_document_with_unknown_provider(
     )
     with pytest.raises(VaultStorageError, match="failed validation"):
         _load(settings)
+
+
+def test_load_rejects_tampered_ciphertext_without_leaking_crypto_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "quantlab.vault_store._request",
+        lambda *_args, **_kwargs: [{"ciphertext": "not-valid-fernet-ciphertext"}],
+    )
+    with pytest.raises(VaultStorageError, match="invalid or unauthenticated"):
+        _load(_settings())
