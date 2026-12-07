@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from quantlab import __version__
 from quantlab.auth import CSRF_COOKIE, SESSION_COOKIE, require_admin
 from quantlab.browser_session import issue_session
+from quantlab.capital_com import CapitalComConnectionError, test_connection as test_capital_com
 from quantlab.config import get_settings
 from quantlab.database import probe_database
 from quantlab.login_throttle import clear_login_failures, login_allowed, record_login_failure
@@ -189,6 +190,52 @@ async def admin_session(
 async def integration_catalog() -> dict[str, list[dict[str, object]]]:
     """List supported providers and credential form metadata, never credentials."""
     return {"providers": list_providers()}
+
+
+@app.post("/api/v1/admin/integrations/{provider_id}/test", tags=["administration"])
+async def test_provider_connection(
+    provider_id: str,
+    _: None = Depends(require_admin),
+) -> dict[str, str]:
+    """Run a supported provider's safe connectivity check without exposing secrets."""
+    if provider_id not in _PROVIDER_IDS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
+    if provider_id != "capital_com":
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="A connection test is not implemented for this provider yet",
+        )
+    try:
+        credentials = await load_credentials(get_settings())
+    except (VaultStorageError, VaultConfigurationError) as exc:
+        logger.warning("admin provider test unavailable provider=%s", provider_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Credential storage is unavailable",
+        ) from exc
+    provider_credentials = credentials.get(provider_id)
+    if not provider_credentials:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Save this provider's credentials before testing",
+        )
+    try:
+        result = await test_capital_com(provider_credentials)
+    except CapitalComConnectionError as exc:
+        logger.warning("admin provider test failed provider=%s reason=%s", provider_id, str(exc))
+        error_status = (
+            status.HTTP_401_UNAUTHORIZED
+            if str(exc) == "authentication_failed"
+            else status.HTTP_429_TOO_MANY_REQUESTS
+            if str(exc) == "rate_limited"
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        raise HTTPException(
+            status_code=error_status,
+            detail="Provider connection test failed: " + str(exc),
+        ) from exc
+    logger.info("admin provider test passed provider=%s", provider_id)
+    return result
 
 
 @app.get("/api/v1/admin/credentials", tags=["administration"])
