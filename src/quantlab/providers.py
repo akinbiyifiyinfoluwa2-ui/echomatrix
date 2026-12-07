@@ -52,7 +52,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "fields": [
             _field("api_key", "API key"),
             _field("identifier", "Account identifier", "text"),
-            _field("password", "Account password"),
+            _field("password", "API key custom password"),
         ],
     },
     {
