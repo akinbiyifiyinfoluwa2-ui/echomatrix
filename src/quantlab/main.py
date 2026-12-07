@@ -1,9 +1,10 @@
 """HTTP application entry point for QuantLab."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
 from quantlab import __version__
+from quantlab.auth import require_admin
 from quantlab.config import get_settings
 from quantlab.database import probe_database
 from quantlab.providers import list_providers
@@ -50,6 +51,12 @@ async def system_info() -> dict[str, str]:
         "environment": settings.environment,
         "database_configured": str(settings.supabase_configured).lower(),
     }
+
+
+@app.get("/api/v1/admin/session", tags=["administration"])
+async def admin_session(_: None = Depends(require_admin)) -> dict[str, bool]:
+    """Confirm that the caller is authorized to manage private integrations."""
+    return {"authenticated": True}
 
 
 @app.get("/api/v1/integrations/catalog", tags=["integrations"])
