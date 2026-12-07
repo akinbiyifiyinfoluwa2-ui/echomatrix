@@ -39,3 +39,9 @@ QuantLab may eventually hold user accounts, API credentials, market data, and re
 - Administrative actions: restricted and audited.
 
 This document is a baseline, not a claim that a production security audit has passed.
+
+
+## Dashboard integration catalog
+The backend exposes `GET /api/v1/integrations/catalog` as a non-secret contract for the dashboard. It describes provider names, categories, purposes, and required form fields. It does not accept, persist, or return credentials. This is intentional: credential submission must not be enabled until authenticated ownership, server-side encryption/key management, CSRF protections for browser sessions, rate limiting, and audit logging are implemented and tested.
+
+Capital.com is represented as read-only within QuantLab. The application must not call order-placement, position-modification, or account-changing endpoints. A provider API key may have broader permissions at the provider; users should create the narrowest available key and disable trading permissions where the provider supports it.
