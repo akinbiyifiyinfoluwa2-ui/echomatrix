@@ -62,6 +62,8 @@ def _request(
 
 def _validate_credentials(credentials: dict[str, dict[str, str]]) -> None:
     """Reject unknown providers, missing fields, blank values, and unexpected fields."""
+    if not isinstance(credentials, dict):
+        raise ValueError("Credential document must be an object")
     provider_fields = {
         provider["id"]: {field["name"] for field in provider["fields"]}
         for provider in PROVIDERS
@@ -110,8 +112,8 @@ def _load(settings: Settings) -> dict[str, dict[str, str]]:
         raise VaultStorageError("Stored credential document is malformed")
     try:
         document = json.loads(decrypt_document(ciphertext, settings.vault_key))
-    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError) as exc:
-        raise VaultStorageError("Stored credential document is invalid") from exc
+    except (VaultConfigurationError, UnicodeDecodeError, json.JSONDecodeError, AttributeError) as exc:
+        raise VaultStorageError("Stored credential document is invalid or unauthenticated") from exc
     if not isinstance(document, dict):
         raise VaultStorageError("Stored credential document must be an object")
     try:
