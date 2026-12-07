@@ -4,7 +4,7 @@ import asyncio
 
 import httpx
 
-from quantlab.capital_com import CapitalComConnectionError, test_connection
+from quantlab.capital_com import CapitalComConnectionError, test_connection as verify_connection
 
 
 class FakeResponse:
@@ -51,7 +51,7 @@ class FakeClient:
 def test_capital_com_connection_uses_demo_read_only_calls(monkeypatch):
     FakeClient.calls = []
     monkeypatch.setattr("quantlab.capital_com.httpx.AsyncClient", FakeClient)
-    result = asyncio.run(test_connection(
+    result = asyncio.run(verify_connection(
         {"api_key": "fake-api-key", "identifier": "fake-user", "password": "fake-password"}
     ))
     assert result == {
