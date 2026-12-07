@@ -1,10 +1,14 @@
 """HTTP application entry point for QuantLab."""
 
-from fastapi import Depends, FastAPI
+from secrets import compare_digest, token_urlsafe
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from quantlab import __version__
-from quantlab.auth import require_admin
+from quantlab.auth import CSRF_COOKIE, SESSION_COOKIE, require_admin
+from quantlab.browser_session import issue_session
 from quantlab.config import get_settings
 from quantlab.database import probe_database
 from quantlab.providers import list_providers
@@ -16,6 +20,16 @@ app = FastAPI(
     version=__version__,
     description="Read-only financial research and analytics API.",
 )
+
+
+class AdminLogin(BaseModel):
+    """Administrator password submitted over HTTPS."""
+
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def _secure_cookie() -> bool:
+    return get_settings().environment == "production"
 
 
 @app.get("/healthz", tags=["operations"])
@@ -53,9 +67,63 @@ async def system_info() -> dict[str, str]:
     }
 
 
+@app.post("/api/v1/admin/login", tags=["administration"])
+async def admin_login(payload: AdminLogin, request: Request, response: Response) -> dict[str, bool | str]:
+    """Exchange the administrator password for an HttpOnly browser session."""
+    expected_origin = str(request.base_url).rstrip("/")
+    supplied_origin = request.headers.get("origin", "").rstrip("/")
+    admin_password = get_settings().admin_token
+    if supplied_origin != expected_origin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid request origin")
+    if not admin_password or not compare_digest(payload.password, admin_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid administrator credentials",
+        )
+
+    csrf_token = token_urlsafe(32)
+    response.set_cookie(
+        SESSION_COOKIE,
+        issue_session(admin_password),
+        max_age=8 * 60 * 60,
+        httponly=True,
+        secure=_secure_cookie(),
+        samesite="strict",
+        path="/",
+    )
+    response.set_cookie(
+        CSRF_COOKIE,
+        csrf_token,
+        max_age=8 * 60 * 60,
+        httponly=False,
+        secure=_secure_cookie(),
+        samesite="strict",
+        path="/",
+    )
+    return {"authenticated": True, "csrf_token": csrf_token}
+
+
+@app.post("/api/v1/admin/logout", tags=["administration"])
+async def admin_logout(
+    request: Request,
+    response: Response,
+    _: None = Depends(require_admin),
+) -> dict[str, bool]:
+    """End the current browser session."""
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=_secure_cookie(), httponly=True, samesite="strict")
+    response.delete_cookie(CSRF_COOKIE, path="/", secure=_secure_cookie(), httponly=False, samesite="strict")
+    return {"authenticated": False}
+
+
 @app.get("/api/v1/admin/session", tags=["administration"])
-async def admin_session(_: None = Depends(require_admin)) -> dict[str, bool]:
-    """Confirm that the caller is authorized to manage private integrations."""
+async def admin_session(
+    request: Request,
+    _: None = Depends(require_admin),
+) -> dict[str, bool | str]:
+    """Confirm administrator access and return the CSRF token for browser sessions."""
+    csrf_token = request.cookies.get(CSRF_COOKIE)
+    if csrf_token:
+        return {"authenticated": True, "csrf_token": csrf_token}
     return {"authenticated": True}
 
 
