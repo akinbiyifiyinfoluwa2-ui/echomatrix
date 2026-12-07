@@ -28,8 +28,8 @@ def get_settings() -> Settings:
     """Load and validate runtime settings from environment variables."""
     environment = getenv("QUANTLAB_ENV", "development").strip().lower()
     log_level = getenv("QUANTLAB_LOG_LEVEL", "INFO").strip().upper()
-    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/") or None
-    supabase_secret_key = os.getenv("SUPABASE_SECRET_KEY", "").strip() or None
+    supabase_url = getenv("SUPABASE_URL", "").strip().rstrip("/") or None
+    supabase_secret_key = getenv("SUPABASE_SECRET_KEY", "").strip() or None
 
     if environment not in _ALLOWED_ENVIRONMENTS:
         raise ValueError("QUANTLAB_ENV must be development, test, or production")
