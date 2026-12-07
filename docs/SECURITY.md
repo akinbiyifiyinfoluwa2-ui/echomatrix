@@ -42,7 +42,7 @@ This document is a baseline, not a claim that a production security audit has pa
 
 
 ## Dashboard integration catalog
-The backend exposes `GET /api/v1/integrations/catalog` as a non-secret contract for the dashboard. It describes provider names, categories, purposes, and required form fields. It does not accept, persist, or return credentials. This is intentional: credential submission must not be enabled until authenticated ownership, server-side encryption/key management, CSRF protections for browser sessions, rate limiting, and audit logging are implemented and tested.
+The backend exposes `GET /api/v1/integrations/catalog` as a non-secret contract for the dashboard. It describes provider names, categories, purposes, and required form fields. Protected administrator endpoints now support listing configured-provider metadata, saving credentials, and deleting credentials. Credential values are write-only: no API response returns them. Browser-cookie mutations require the CSRF token; bearer-token clients use explicit authorization headers.
 
 Capital.com is represented as read-only within QuantLab. The application must not call order-placement, position-modification, or account-changing endpoints. A provider API key may have broader permissions at the provider; users should create the narrowest available key and disable trading permissions where the provider supports it.
 
@@ -54,10 +54,19 @@ This is an API security building block, not a completed browser login system. Do
 
 
 ## Encrypted vault storage implementation status
-A server-only storage service now encrypts the provider credential document with the deployment-held Fernet key before writing the ciphertext to the existing `quantlab_secret_vault` row in Supabase. It validates provider IDs and exact required fields before encryption, and validates the decrypted document before use. Storage failures fail closed. The service currently has no HTTP route and therefore is not yet reachable from the dashboard. Its automated tests mock the database boundary; a live Supabase round-trip has not yet been performed.
+A server-only storage service now encrypts the provider credential document with the deployment-held Fernet key before writing the ciphertext to the existing `quantlab_secret_vault` row in Supabase. It validates provider IDs and exact required fields before encryption, and validates the decrypted document before use. Storage failures fail closed. The service is now reachable only through authenticated write-only administrator routes. The routes return provider IDs and operation status, never decrypted credential values. Its automated tests mock the database boundary; a live Supabase round-trip has not yet been performed.
 
 
 ## Browser session implementation status
 The API now supports password exchange for a signed eight-hour administrator session. The session cookie is HttpOnly, SameSite=Strict, and Secure in production; a separate CSRF token is returned to the same-origin dashboard and is required for cookie-authenticated state-changing requests. Login rejects requests whose Origin does not match the API origin. Logout clears both cookies.
 
 This is a single-administrator foundation, not a complete production authentication service. Before public production exposure, enforce HTTPS at the hosting edge, configure edge-level rate limiting and monitoring for login attempts, set trusted proxy behavior deliberately, and perform a security review. The application applies a basic per-process lockout after five failed attempts in fifteen minutes. This is defense in depth only: production must also enforce shared rate limits at the hosting edge because process-local counters do not coordinate across multiple workers or instances. Do not expose credential write/delete routes until those controls, audit events, and live vault verification are complete.
+
+
+## Credential-management API status
+The administrator API provides:
+- `GET /api/v1/admin/credentials`: configured provider IDs only.
+- `PUT /api/v1/admin/credentials/{provider_id}`: validate, encrypt, and save the provider fields.
+- `DELETE /api/v1/admin/credentials/{provider_id}`: remove one provider's saved fields.
+
+Every route requires administrator authentication. Cookie-authenticated writes require CSRF validation. Logs record only the operation and provider ID, never submitted values. Automated tests mock the vault/database boundary; the endpoints are not production-ready until the live Supabase round-trip, deployment secret configuration, HTTPS, and edge-level rate limiting have been verified.
