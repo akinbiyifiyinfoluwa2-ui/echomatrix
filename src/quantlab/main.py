@@ -11,6 +11,7 @@ from quantlab.auth import CSRF_COOKIE, SESSION_COOKIE, require_admin
 from quantlab.browser_session import issue_session
 from quantlab.config import get_settings
 from quantlab.database import probe_database
+from quantlab.login_throttle import clear_login_failures, login_allowed, record_login_failure
 from quantlab.providers import list_providers
 
 settings = get_settings()
@@ -77,12 +78,21 @@ async def admin_login(
     admin_password = get_settings().admin_token
     if supplied_origin != expected_origin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid request origin")
+    client_key = request.client.host if request.client else "unknown"
+    if not login_allowed(client_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts; try again later",
+            headers={"Retry-After": "900"},
+        )
     if not admin_password or not compare_digest(payload.password, admin_password):
+        record_login_failure(client_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid administrator credentials",
         )
 
+    clear_login_failures(client_key)
     csrf_token = token_urlsafe(32)
     response.set_cookie(
         SESSION_COOKIE,
