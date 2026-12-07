@@ -1,5 +1,7 @@
 """Protected write-only provider credential API tests."""
 
+from unittest.mock import AsyncMock
+
 from fastapi.testclient import TestClient
 
 from quantlab.main import app
@@ -30,10 +32,10 @@ def test_credential_status_returns_metadata_only(monkeypatch) -> None:
 def test_save_provider_credentials_is_write_only(monkeypatch, caplog) -> None:
     headers = _auth(monkeypatch)
     saved = {}
-    monkeypatch.setattr("quantlab.main.load_credentials", lambda _settings: {})
+    monkeypatch.setattr("quantlab.main.load_credentials", AsyncMock(return_value={}))
     monkeypatch.setattr(
         "quantlab.main.save_credentials",
-        lambda _settings, document: saved.update(document),
+        AsyncMock(side_effect=lambda _settings, document: saved.update(document)),
     )
     secret = "fake-gemini-secret-value"
     response = client.put(
@@ -75,14 +77,16 @@ def test_remove_provider_credentials_updates_document(monkeypatch) -> None:
     saved = {}
     monkeypatch.setattr(
         "quantlab.main.load_credentials",
-        lambda _settings: {
-            "gemini": {"api_key": "fake"},
-            "nvidia": {"api_key": "fake2"},
-        },
+        AsyncMock(
+            return_value={
+                "gemini": {"api_key": "fake"},
+                "nvidia": {"api_key": "fake2"},
+            }
+        ),
     )
     monkeypatch.setattr(
         "quantlab.main.save_credentials",
-        lambda _settings, document: saved.update(document),
+        AsyncMock(side_effect=lambda _settings, document: saved.update(document)),
     )
     response = client.delete("/api/v1/admin/credentials/gemini", headers=headers)
     assert response.status_code == 200
@@ -95,11 +99,11 @@ def test_remove_last_provider_deletes_vault_document(monkeypatch) -> None:
     deleted = []
     monkeypatch.setattr(
         "quantlab.main.load_credentials",
-        lambda _settings: {"gemini": {"api_key": "fake"}},
+        AsyncMock(return_value={"gemini": {"api_key": "fake"}}),
     )
     monkeypatch.setattr(
         "quantlab.main.delete_credentials",
-        lambda _settings: deleted.append(True),
+        AsyncMock(side_effect=lambda _settings: deleted.append(True)),
     )
     response = client.delete("/api/v1/admin/credentials/gemini", headers=headers)
     assert response.status_code == 200
@@ -113,7 +117,7 @@ def test_credential_status_fails_closed_when_storage_is_unavailable(monkeypatch)
     def unavailable(_settings):
         raise VaultStorageError("internal detail must not leak")
 
-    monkeypatch.setattr("quantlab.main.load_credentials", unavailable)
+    monkeypatch.setattr("quantlab.main.load_credentials", AsyncMock(side_effect=unavailable))
     response = client.get("/api/v1/admin/credentials", headers=headers)
     assert response.status_code == 503
     assert response.json()["detail"] == "Credential storage is unavailable"
