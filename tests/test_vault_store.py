@@ -79,3 +79,18 @@ def test_save_fails_closed_without_supabase_settings() -> None:
     settings = Settings(environment="test", log_level="INFO")
     with pytest.raises(VaultStorageError, match="not configured"):
         _save(settings, {})
+
+
+def test_save_rejects_unknown_provider() -> None:
+    with pytest.raises(ValueError, match="Unknown provider"):
+        _save(_settings(), {"unknown": {"api_key": "fake"}})
+
+
+def test_save_rejects_incomplete_provider_fields() -> None:
+    with pytest.raises(ValueError, match="incomplete or invalid"):
+        _save(_settings(), {"capital_com": {"api_key": "fake"}})
+
+
+def test_save_rejects_blank_provider_fields() -> None:
+    with pytest.raises(ValueError, match="incomplete or invalid"):
+        _save(_settings(), {"gemini": {"api_key": "  "}})
