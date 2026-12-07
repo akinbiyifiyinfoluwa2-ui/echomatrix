@@ -55,3 +55,9 @@ This is an API security building block, not a completed browser login system. Do
 
 ## Encrypted vault storage implementation status
 A server-only storage service now encrypts the provider credential document with the deployment-held Fernet key before writing the ciphertext to the existing `quantlab_secret_vault` row in Supabase. It validates provider IDs and exact required fields before encryption, and validates the decrypted document before use. Storage failures fail closed. The service currently has no HTTP route and therefore is not yet reachable from the dashboard. Its automated tests mock the database boundary; a live Supabase round-trip has not yet been performed.
+
+
+## Browser session implementation status
+The API now supports password exchange for a signed eight-hour administrator session. The session cookie is HttpOnly, SameSite=Strict, and Secure in production; a separate CSRF token is returned to the same-origin dashboard and is required for cookie-authenticated state-changing requests. Login rejects requests whose Origin does not match the API origin. Logout clears both cookies.
+
+This is a single-administrator foundation, not a complete production authentication service. Before public production exposure, enforce HTTPS at the hosting edge, configure edge-level rate limiting and monitoring for login attempts, set trusted proxy behavior deliberately, and perform a security review. The current rate-limit control is not implemented in the application yet. Do not expose credential write/delete routes until those controls, audit events, and live vault verification are complete.
