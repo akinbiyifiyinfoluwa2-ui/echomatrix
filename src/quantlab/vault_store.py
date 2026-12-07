@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from quantlab.config import Settings
+from quantlab.providers import PROVIDERS
 from quantlab.vault import VaultConfigurationError, decrypt_document, encrypt_document
 
 _VAULT_ROW_ID = "provider_credentials"
@@ -59,7 +60,24 @@ def _request(
         raise VaultStorageError("Encrypted credential storage request failed") from exc
 
 
+def _validate_credentials(credentials: dict[str, dict[str, str]]) -> None:
+    """Reject unknown providers, missing fields, blank values, and unexpected fields."""
+    provider_fields = {
+        provider["id"]: {field["name"] for field in provider["fields"]}
+        for provider in PROVIDERS
+    }
+    for provider_id, values in credentials.items():
+        allowed = provider_fields.get(provider_id)
+        if allowed is None or not isinstance(values, dict):
+            raise ValueError("Unknown provider or invalid credential object")
+        if set(values) != allowed or any(
+            not isinstance(value, str) or not value.strip() for value in values.values()
+        ):
+            raise ValueError("Credential fields are incomplete or invalid")
+
+
 def _save(settings: Settings, credentials: dict[str, dict[str, str]]) -> None:
+    _validate_credentials(credentials)
     if not settings.vault_key:
         raise VaultConfigurationError("QUANTLAB_VAULT_KEY is not configured")
     plaintext = json.dumps(credentials, separators=(",", ":"), sort_keys=True).encode()
