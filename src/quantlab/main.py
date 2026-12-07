@@ -27,14 +27,17 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/readyz", tags=["operations"])
-async def readiness_check() -> dict[str, str] | JSONResponse:
+async def readiness_check() -> JSONResponse:
     """Report readiness only when the configured database can be reached."""
     if not await probe_database(settings):
         return JSONResponse(
             status_code=503,
             content={"status": "not_ready", "dependency": "supabase"},
         )
-    return {"status": "ready", "dependency": "supabase"}
+    return JSONResponse(
+        status_code=200,
+        content={"status": "ready", "dependency": "supabase"},
+    )
 
 
 @app.get("/api/v1/system", tags=["system"])
