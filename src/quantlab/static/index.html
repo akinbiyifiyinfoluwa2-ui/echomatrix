@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>QuantLab · Control Center</title>
+<style>
+:root{color-scheme:dark;--bg:#080e19;--panel:#101a2a;--line:#24334a;--muted:#9aabc2;--text:#edf4ff;--accent:#38d6bd;--danger:#ff7885}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#17334a 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px max(18px,calc((100% - 1050px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:20px;font-weight:750;letter-spacing:.04em}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px}
+main{max-width:1050px;margin:30px auto;padding:0 18px 50px}.hero{margin-bottom:24px}.hero h1{font-size:clamp(26px,5vw,38px);margin:0 0 8px}.hero p{margin:0;color:var(--muted);max-width:650px}
+.panel,.provider{background:linear-gradient(145deg,#121e30,#0d1624);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 12px 35px #0002}
+.panel{margin-bottom:22px}.section-title{font-size:18px;margin:0 0 5px}.hint{color:var(--muted);font-size:13px;margin:0 0 18px}
+label{display:block;font-size:13px;color:#c6d4e7;margin:12px 0 6px}input{width:100%;background:#08111e;border:1px solid #31435c;border-radius:9px;color:var(--text);padding:12px;font:inherit;min-height:45px}input:focus{outline:2px solid #38d6bd66;border-color:var(--accent)}
+button{border:0;border-radius:9px;padding:11px 15px;font:600 14px system-ui;cursor:pointer;background:var(--accent);color:#06201d}button.secondary{background:#26364c;color:var(--text)}button.danger{background:#49232c;color:#ffdbe0}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.status{font-size:13px;color:var(--muted);margin-top:12px;min-height:20px}.status.error{color:var(--danger)}.status.ok{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.provider h3{margin:0;font-size:17px}.meta{font-size:12px;color:var(--muted);margin:5px 0 10px}.pill{display:inline-block;border:1px solid #315a58;color:#8de8d7;border-radius:99px;padding:3px 8px;font-size:11px;margin:3px 0 10px}.provider p{color:#b4c2d5;font-size:13px;min-height:38px;margin:5px 0}
+.hidden{display:none!important}.top-actions{display:flex;gap:8px;align-items:center}@media(max-width:560px){header{padding:16px 18px}.panel,.provider{padding:16px}.top-actions button{padding:9px 11px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">QUANT<span>LAB</span></div><div class="sub">RESEARCH & ANALYTICS CONTROL CENTER</div></div><div class="top-actions"><button id="logout" class="secondary hidden" type="button">Sign out</button></div></header>
+<main>
+<section class="hero"><h1>Integration control</h1><p>Manage your connected research and market-data services from one place. Credentials are submitted over your authenticated session and are never displayed again.</p></section>
+<section class="panel" id="login-panel"><h2 class="section-title">Administrator sign in</h2><p class="hint">Use the dashboard access password configured by the administrator.</p><form id="login-form"><label for="admin-password">Dashboard password</label><input id="admin-password" type="password" autocomplete="current-password" required maxlength="1024"><div class="actions"><button id="login-button" type="submit">Sign in</button></div></form><div id="login-status" class="status" role="status"></div></section>
+<section id="workspace" class="hidden"><div class="panel"><h2 class="section-title">Your integrations</h2><p class="hint">A configured status confirms encrypted storage only; it does not yet prove that a provider's API connection is working.</p><div id="global-status" class="status" role="status">Loading integration catalog…</div></div><div id="providers" class="grid"></div></section>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ let csrfToken=null, catalog=[];
+ const setStatus=(node,message,type='')=>{node.textContent=message;node.className='status '+type};
+ async function api(path,options={}) {
+   const headers=new Headers(options.headers||{});
+   if(options.body) headers.set('Content-Type','application/json');
+   if(csrfToken && !['GET','HEAD'].includes((options.method||'GET').toUpperCase())) headers.set('X-CSRF-Token',csrfToken);
+   const response=await fetch(path,{...options,headers,credentials:'same-origin'});
+   let body={};try{body=await response.json()}catch{}
+   if(!response.ok) throw new Error(body.detail||'Request failed ('+response.status+')');
+   return body;
+ }
+ function showWorkspace(){
+   $('login-panel').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');
+ }
+ async function refresh(){
+   const [catalogData,statusData]=await Promise.all([api('/api/v1/integrations/catalog'),api('/api/v1/admin/credentials')]);
+   catalog=catalogData.providers||[];
+   const configured=new Set((statusData.providers||[]).map(x=>x.id));
+   render(configured);
+   setStatus($('global-status'),catalog.length+' integrations available · '+configured.size+' configured','ok');
+ }
+ function render(configured){
+   const root=$('providers');root.replaceChildren();
+   for(const provider of catalog){
+     const card=document.createElement('article');card.className='provider';
+     const heading=document.createElement('h3');heading.textContent=provider.name;card.append(heading);
+     const meta=document.createElement('div');meta.className='meta';meta.textContent=provider.category.replace('_',' ');card.append(meta);
+     const pill=document.createElement('span');pill.className='pill';pill.textContent=configured.has(provider.id)?'CONFIGURED':'NOT CONFIGURED';card.append(pill);
+     const desc=document.createElement('p');desc.textContent=provider.purpose+' · '+provider.access_mode;card.append(desc);
+     const form=document.createElement('form');form.dataset.provider=provider.id;
+     for(const field of provider.fields){
+       const label=document.createElement('label');label.textContent=field.label;label.htmlFor=provider.id+'-'+field.name;
+       const input=document.createElement('input');input.id=label.htmlFor;input.name=field.name;input.type=field.input_type==='url'?'url':field.input_type==='text'?'text':'password';input.required=!!field.required;input.autocomplete='off';input.spellcheck=false;
+       form.append(label,input);
+     }
+     const actions=document.createElement('div');actions.className='actions';
+     const save=document.createElement('button');save.type='submit';save.textContent='Save credentials';actions.append(save);
+     if(configured.has(provider.id)){const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Remove';remove.addEventListener('click',()=>removeProvider(provider.id,remove));actions.append(remove)}
+     form.append(actions);
+     const status=document.createElement('div');status.className='status';status.setAttribute('role','status');form.append(status);
+     form.addEventListener('submit',event=>saveProvider(event,form,status,save));
+     card.append(form);root.append(card);
+   }
+ }
+ async function saveProvider(event,form,status,button){
+   event.preventDefault();button.disabled=true;setStatus(status,'Encrypting and saving…');
+   const credentials={};for(const [key,value] of new FormData(form).entries()) credentials[key]=String(value);
+   try{await api('/api/v1/admin/credentials/'+encodeURIComponent(form.dataset.provider),{method:'PUT',body:JSON.stringify({credentials})});form.reset();setStatus(status,'Saved. Secret values are not shown again.','ok');await refresh()}
+   catch(error){setStatus(status,error.message,'error')}finally{button.disabled=false}
+ }
+ async function removeProvider(id,button){
+   if(!confirm('Remove the saved credentials for this integration?'))return;
+   button.disabled=true;
+   try{await api('/api/v1/admin/credentials/'+encodeURIComponent(id),{method:'DELETE'});await refresh();setStatus($('global-status'),'Credentials removed.','ok')}
+   catch(error){setStatus($('global-status'),error.message,'error')}finally{button.disabled=false}
+ }
+ $('login-form').addEventListener('submit',async event=>{
+   event.preventDefault();const button=$('login-button');button.disabled=true;setStatus($('login-status'),'Signing in…');
+   try{const result=await api('/api/v1/admin/login',{method:'POST',body:JSON.stringify({password:$('admin-password').value})});csrfToken=result.csrf_token;$('admin-password').value='';showWorkspace();await refresh()}
+   catch(error){setStatus($('login-status'),error.message,'error')}finally{button.disabled=false}
+ });
+ $('logout').addEventListener('click',async()=>{
+   try{await api('/api/v1/admin/logout',{method:'POST'});csrfToken=null;$('workspace').classList.add('hidden');$('login-panel').classList.remove('hidden');$('logout').classList.add('hidden');setStatus($('login-status'),'Signed out.')}
+   catch(error){setStatus($('global-status'),error.message,'error')}
+ });
+ (async()=>{try{const session=await api('/api/v1/admin/session');csrfToken=session.csrf_token||null;showWorkspace();await refresh()}catch{/* A signed-out visitor sees the login panel. */}})();
+})();
+</script>
+</body>
+</html>
