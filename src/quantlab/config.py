@@ -18,10 +18,20 @@ class Settings:
     log_level: str
     supabase_url: str | None = None
     supabase_secret_key: str | None = field(default=None, repr=False)
+    admin_token: str | None = field(default=None, repr=False)
+    vault_key: str | None = field(default=None, repr=False)
 
     @property
     def supabase_configured(self) -> bool:
         return bool(self.supabase_url and self.supabase_secret_key)
+
+    @property
+    def admin_auth_configured(self) -> bool:
+        return bool(self.admin_token)
+
+    @property
+    def vault_configured(self) -> bool:
+        return bool(self.vault_key)
 
 
 def get_settings() -> Settings:
@@ -30,6 +40,8 @@ def get_settings() -> Settings:
     log_level = getenv("QUANTLAB_LOG_LEVEL", "INFO").strip().upper()
     supabase_url = getenv("SUPABASE_URL", "").strip().rstrip("/") or None
     supabase_secret_key = getenv("SUPABASE_SECRET_KEY", "").strip() or None
+    admin_token = getenv("QUANTLAB_ADMIN_TOKEN", "").strip() or None
+    vault_key = getenv("QUANTLAB_VAULT_KEY", "").strip() or None
 
     if environment not in _ALLOWED_ENVIRONMENTS:
         raise ValueError("QUANTLAB_ENV must be development, test, or production")
@@ -41,10 +53,16 @@ def get_settings() -> Settings:
         parsed = urlparse(supabase_url)
         if parsed.scheme != "https" or not parsed.netloc.endswith(".supabase.co"):
             raise ValueError("SUPABASE_URL must be an HTTPS Supabase project URL")
+    if environment == "production" and not admin_token:
+        raise ValueError("QUANTLAB_ADMIN_TOKEN is required in production")
+    if environment == "production" and not vault_key:
+        raise ValueError("QUANTLAB_VAULT_KEY is required in production")
 
     return Settings(
         environment=environment,
         log_level=log_level,
         supabase_url=supabase_url,
         supabase_secret_key=supabase_secret_key,
+        admin_token=admin_token,
+        vault_key=vault_key,
     )
