@@ -17,6 +17,8 @@ def test_dashboard_is_served_without_external_assets() -> None:
     assert "QuantLab" in response.text
     assert "/api/v1/admin/login" in response.text
     assert "/api/v1/admin/credentials/" in response.text
+    assert "Test demo connection" in response.text
+    assert "/api/v1/admin/integrations/" in response.text
     assert "https://" not in response.text
     assert "localStorage" not in response.text
     assert "sessionStorage" not in response.text
