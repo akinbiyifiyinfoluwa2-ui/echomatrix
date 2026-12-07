@@ -94,3 +94,21 @@ def test_save_rejects_incomplete_provider_fields() -> None:
 def test_save_rejects_blank_provider_fields() -> None:
     with pytest.raises(ValueError, match="incomplete or invalid"):
         _save(_settings(), {"gemini": {"api_key": "  "}})
+
+
+def test_load_rejects_decrypted_document_with_unknown_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _settings()
+    from quantlab.vault import encrypt_document
+
+    ciphertext = encrypt_document(
+        b'{"unknown":{"api_key":"fake"}}',
+        settings.vault_key,
+    )
+    monkeypatch.setattr(
+        "quantlab.vault_store._request",
+        lambda *_args, **_kwargs: [{"ciphertext": ciphertext}],
+    )
+    with pytest.raises(VaultStorageError, match="failed validation"):
+        _load(settings)
