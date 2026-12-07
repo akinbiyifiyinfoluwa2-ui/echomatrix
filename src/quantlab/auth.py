@@ -1,6 +1,7 @@
 """Constant-time bearer-token authentication for private administration routes."""
 
 from secrets import compare_digest
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,7 +12,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def require_admin(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
 ) -> None:
     """Reject requests unless they present the configured server-side admin token."""
     expected = get_settings().admin_token
