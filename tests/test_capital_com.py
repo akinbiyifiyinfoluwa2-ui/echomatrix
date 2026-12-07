@@ -1,9 +1,8 @@
 """Capital.com read-only connection verification tests."""
 
-from unittest.mock import AsyncMock
+import asyncio
 
 import httpx
-import pytest
 
 from quantlab.capital_com import CapitalComConnectionError, test_connection
 
@@ -49,13 +48,12 @@ class FakeClient:
         return FakeResponse()
 
 
-@pytest.mark.asyncio
-async def test_capital_com_connection_uses_demo_read_only_calls(monkeypatch):
+def test_capital_com_connection_uses_demo_read_only_calls(monkeypatch):
     FakeClient.calls = []
     monkeypatch.setattr("quantlab.capital_com.httpx.AsyncClient", FakeClient)
-    result = await test_connection(
+    result = asyncio.run(test_connection(
         {"api_key": "fake-api-key", "identifier": "fake-user", "password": "fake-password"}
-    )
+    ))
     assert result == {
         "status": "connected",
         "environment": "demo",
@@ -73,20 +71,28 @@ async def test_capital_com_connection_uses_demo_read_only_calls(monkeypatch):
     assert login["json"]["encryptedPassword"] is False
 
 
-@pytest.mark.asyncio
-async def test_capital_com_rejects_missing_credentials():
-    with pytest.raises(CapitalComConnectionError, match="credentials_invalid"):
-        await test_connection({"api_key": "fake"})
+def test_capital_com_rejects_missing_credentials():
+    try:
+        asyncio.run(test_connection({"api_key": "fake"}))
+    except CapitalComConnectionError as exc:
+        assert str(exc) == "credentials_invalid"
+    else:
+        raise AssertionError("invalid credentials were accepted")
 
 
-@pytest.mark.asyncio
-async def test_capital_com_maps_authentication_failure(monkeypatch):
+def test_capital_com_maps_authentication_failure(monkeypatch):
     class UnauthorizedClient(FakeClient):
         async def post(self, path, **kwargs):
             return FakeResponse(status_code=401)
 
     monkeypatch.setattr("quantlab.capital_com.httpx.AsyncClient", UnauthorizedClient)
-    with pytest.raises(CapitalComConnectionError, match="authentication_failed"):
-        await test_connection(
-            {"api_key": "fake-api-key", "identifier": "fake-user", "password": "fake-password"}
+    try:
+        asyncio.run(
+            test_connection(
+                {"api_key": "fake-api-key", "identifier": "fake-user", "password": "fake-password"}
+            )
         )
+    except CapitalComConnectionError as exc:
+        assert str(exc) == "authentication_failed"
+    else:
+        raise AssertionError("unauthorized credentials were accepted")
