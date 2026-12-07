@@ -1,5 +1,6 @@
 """HTTP application entry point for QuantLab."""
 
+from logging import getLogger
 from secrets import compare_digest, token_urlsafe
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
@@ -12,9 +13,18 @@ from quantlab.browser_session import issue_session
 from quantlab.config import get_settings
 from quantlab.database import probe_database
 from quantlab.login_throttle import clear_login_failures, login_allowed, record_login_failure
-from quantlab.providers import list_providers
+from quantlab.providers import PROVIDERS, list_providers
+from quantlab.vault import VaultConfigurationError
+from quantlab.vault_store import (
+    VaultStorageError,
+    delete_credentials,
+    load_credentials,
+    save_credentials,
+)
 
 settings = get_settings()
+logger = getLogger("quantlab.audit")
+_PROVIDER_IDS = {provider["id"] for provider in PROVIDERS}
 
 app = FastAPI(
     title="QuantLab API",
@@ -27,6 +37,12 @@ class AdminLogin(BaseModel):
     """Administrator password submitted over HTTPS."""
 
     password: str = Field(min_length=1, max_length=1024)
+
+
+class CredentialSubmission(BaseModel):
+    """Provider credential fields submitted over an authenticated session."""
+
+    credentials: dict[str, str]
 
 
 def _secure_cookie() -> bool:
@@ -149,3 +165,79 @@ async def admin_session(
 async def integration_catalog() -> dict[str, list[dict[str, object]]]:
     """List supported providers and credential form metadata, never credentials."""
     return {"providers": list_providers()}
+
+
+@app.get("/api/v1/admin/credentials", tags=["administration"])
+async def credential_status(
+    _: None = Depends(require_admin),
+) -> dict[str, list[dict[str, str | bool]]]:
+    """Return configured-provider metadata only; never return credential values."""
+    try:
+        credentials = await load_credentials(get_settings())
+    except (VaultStorageError, VaultConfigurationError) as exc:
+        logger.warning("admin credential status unavailable")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Credential storage is unavailable",
+        ) from exc
+    return {
+        "providers": [
+            {"id": provider_id, "configured": True}
+            for provider_id in sorted(credentials)
+        ]
+    }
+
+
+@app.put("/api/v1/admin/credentials/{provider_id}", tags=["administration"])
+async def save_provider_credentials(
+    provider_id: str,
+    payload: CredentialSubmission,
+    _: None = Depends(require_admin),
+) -> dict[str, str | bool]:
+    """Validate and encrypt one provider's credentials without returning secrets."""
+    if provider_id not in _PROVIDER_IDS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
+    try:
+        document = await load_credentials(get_settings())
+        document[provider_id] = payload.credentials
+        await save_credentials(get_settings(), document)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Credential fields are incomplete or invalid",
+        ) from exc
+    except (VaultStorageError, VaultConfigurationError) as exc:
+        logger.warning("admin credential save unavailable provider=%s", provider_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Credential storage is unavailable",
+        ) from exc
+    logger.info("admin credential saved provider=%s", provider_id)
+    return {"provider": provider_id, "saved": True}
+
+
+@app.delete("/api/v1/admin/credentials/{provider_id}", tags=["administration"])
+async def remove_provider_credentials(
+    provider_id: str,
+    _: None = Depends(require_admin),
+) -> dict[str, str | bool]:
+    """Remove one provider's encrypted credentials without exposing their values."""
+    if provider_id not in _PROVIDER_IDS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
+    try:
+        document = await load_credentials(get_settings())
+        if provider_id not in document:
+            return {"provider": provider_id, "deleted": False}
+        document.pop(provider_id)
+        if document:
+            await save_credentials(get_settings(), document)
+        else:
+            await delete_credentials(get_settings())
+    except (VaultStorageError, VaultConfigurationError) as exc:
+        logger.warning("admin credential delete unavailable provider=%s", provider_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Credential storage is unavailable",
+        ) from exc
+    logger.info("admin credential deleted provider=%s", provider_id)
+    return {"provider": provider_id, "deleted": True}
