@@ -1,7 +1,7 @@
 """Validated, non-secret application configuration."""
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 
 
 _ALLOWED_ENVIRONMENTS = {"development", "test", "production"}
