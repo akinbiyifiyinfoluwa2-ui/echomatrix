@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: quantlab-core-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    repo: https://github.com/akinbiyifiyinfoluwa2-ui/echomatrix
+    branch: main
+    autoDeploy: true
+    buildCommand: python -m pip install --upgrade pip && python -m pip install -e .
+    startCommand: uvicorn quantlab.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: QUANTLAB_ENV
+        value: production
+      - key: QUANTLAB_LOG_LEVEL
+        value: INFO
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: QUANTLAB_ADMIN_TOKEN
+        sync: false
+      - key: QUANTLAB_VAULT_KEY
+        sync: false
