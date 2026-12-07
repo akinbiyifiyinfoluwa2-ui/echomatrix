@@ -51,3 +51,7 @@ Capital.com is represented as read-only within QuantLab. The application must no
 The API now has a server-side administrator bearer-token check and a protected session-verification endpoint. Production configuration refuses to start without both `QUANTLAB_ADMIN_TOKEN` and `QUANTLAB_VAULT_KEY`. These values are excluded from configuration representations.
 
 This is an API security building block, not a completed browser login system. Do not embed the administrator token in frontend JavaScript, local storage, a public page, or a GitHub file. Before enabling browser credential-management routes, implement a secure login/session flow using HTTPS, HttpOnly and SameSite cookies, CSRF protection, rate limiting, and audit events. The credential vault must also be connected to the server-side database with no secret read-back endpoint.
+
+
+## Encrypted vault storage implementation status
+A server-only storage service now encrypts the provider credential document with the deployment-held Fernet key before writing the ciphertext to the existing `quantlab_secret_vault` row in Supabase. It validates provider IDs and exact required fields before encryption, and validates the decrypted document before use. Storage failures fail closed. The service currently has no HTTP route and therefore is not yet reachable from the dashboard. Its automated tests mock the database boundary; a live Supabase round-trip has not yet been performed.
