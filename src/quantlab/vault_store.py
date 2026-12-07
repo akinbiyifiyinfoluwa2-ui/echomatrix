@@ -80,6 +80,8 @@ def _validate_credentials(credentials: dict[str, dict[str, str]]) -> None:
 
 def _save(settings: Settings, credentials: dict[str, dict[str, str]]) -> None:
     _validate_credentials(credentials)
+    if not settings.supabase_configured:
+        raise VaultStorageError("Supabase storage is not configured")
     if not settings.vault_key:
         raise VaultConfigurationError("QUANTLAB_VAULT_KEY is not configured")
     plaintext = json.dumps(credentials, separators=(",", ":"), sort_keys=True).encode()
@@ -98,6 +100,8 @@ def _save(settings: Settings, credentials: dict[str, dict[str, str]]) -> None:
 
 
 def _load(settings: Settings) -> dict[str, dict[str, str]]:
+    if not settings.supabase_configured:
+        raise VaultStorageError("Supabase storage is not configured")
     if not settings.vault_key:
         raise VaultConfigurationError("QUANTLAB_VAULT_KEY is not configured")
     rows = _request(
