@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 from quantlab import __version__
 from quantlab.auth import CSRF_COOKIE, SESSION_COOKIE, require_admin
 from quantlab.browser_session import issue_session
-from quantlab.capital_com import CapitalComConnectionError, test_connection as test_capital_com
+from quantlab.capital_com import CapitalComConnectionError
+from quantlab.capital_com import test_connection as test_capital_com
 from quantlab.config import get_settings
 from quantlab.database import probe_database
 from quantlab.login_throttle import clear_login_failures, login_allowed, record_login_failure
