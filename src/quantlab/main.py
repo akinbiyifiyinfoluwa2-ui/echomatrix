@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from quantlab import __version__
 from quantlab.config import get_settings
 from quantlab.database import probe_database
+from quantlab.providers import list_providers
 
 settings = get_settings()
 
@@ -49,3 +50,9 @@ async def system_info() -> dict[str, str]:
         "environment": settings.environment,
         "database_configured": str(settings.supabase_configured).lower(),
     }
+
+
+@app.get("/api/v1/integrations/catalog", tags=["integrations"])
+async def integration_catalog() -> dict[str, list[dict[str, object]]]:
+    """List supported providers and credential form metadata, never credentials."""
+    return {"providers": list_providers()}
