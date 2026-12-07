@@ -67,6 +67,7 @@ button{border:0;border-radius:9px;padding:11px 15px;font:600 14px system-ui;curs
      }
      const actions=document.createElement('div');actions.className='actions';
      const save=document.createElement('button');save.type='submit';save.textContent='Save credentials';actions.append(save);
+     if(configured.has(provider.id) && provider.id==='capital_com'){const test=document.createElement('button');test.type='button';test.className='secondary';test.textContent='Test demo connection';test.addEventListener('click',()=>testProvider(provider.id,test,status));actions.append(test)}
      if(configured.has(provider.id)){const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Remove';remove.addEventListener('click',()=>removeProvider(provider.id,remove));actions.append(remove)}
      form.append(actions);
      const status=document.createElement('div');status.className='status';status.setAttribute('role','status');form.append(status);
@@ -78,6 +79,11 @@ button{border:0;border-radius:9px;padding:11px 15px;font:600 14px system-ui;curs
    event.preventDefault();button.disabled=true;setStatus(status,'Encrypting and saving…');
    const credentials={};for(const [key,value] of new FormData(form).entries()) credentials[key]=String(value);
    try{await api('/api/v1/admin/credentials/'+encodeURIComponent(form.dataset.provider),{method:'PUT',body:JSON.stringify({credentials})});form.reset();setStatus(status,'Saved. Secret values are not shown again.','ok');await refresh()}
+   catch(error){setStatus(status,error.message,'error')}finally{button.disabled=false}
+ }
+ async function testProvider(id,button,status){
+   button.disabled=true;setStatus(status,'Checking demo authentication and read-only market data…');
+   try{const result=await api('/api/v1/admin/integrations/'+encodeURIComponent(id)+'/test',{method:'POST'});setStatus(status,'Connected to '+result.environment+' API · market-data check passed.','ok')}
    catch(error){setStatus(status,error.message,'error')}finally{button.disabled=false}
  }
  async function removeProvider(id,button){
