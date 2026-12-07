@@ -25,7 +25,7 @@ QuantLab is being rebuilt from a fresh baseline. Its first releases focus on rel
 | 9 | Dashboard | Not started |
 | 10 | Independent verification and release | Not started |
 
-See the [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [data model](docs/DATA_MODEL.md), and [verification plan](docs/VERIFICATION.md).
+See the [deployment guide](docs/DEPLOYMENT.md), [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [data model](docs/DATA_MODEL.md), and [verification plan](docs/VERIFICATION.md).
 
 ## Run locally
 Requires Python 3.12 or newer.
