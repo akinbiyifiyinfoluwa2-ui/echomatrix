@@ -1,22 +1,22 @@
 """Validated application configuration with server-only secrets kept out of reprs."""
 
-import dataclasses
-import os
-import urllib.parse
+from dataclasses import dataclass, field
+from os import getenv
+from urllib.parse import urlparse
 
 
 _ALLOWED_ENVIRONMENTS = {"development", "test", "production"}
 _ALLOWED_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True)
 class Settings:
     """Runtime settings. Secret credentials are never exposed in representations."""
 
     environment: str
     log_level: str
     supabase_url: str | None = None
-    supabase_secret_key: str | None = dataclasses.field(default=None, repr=False)
+    supabase_secret_key: str | None = field(default=None, repr=False)
 
     @property
     def supabase_configured(self) -> bool:
@@ -25,7 +25,7 @@ class Settings:
 
 def get_settings() -> Settings:
     """Load and validate runtime settings from environment variables."""
-    environment = os.getenv("QUANTLAB_ENV", "development").strip().lower()
+    environment = getenv("QUANTLAB_ENV", "development").strip().lower()
     log_level = os.getenv("QUANTLAB_LOG_LEVEL", "INFO").strip().upper()
     supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/") or None
     supabase_secret_key = os.getenv("SUPABASE_SECRET_KEY", "").strip() or None
@@ -37,7 +37,7 @@ def get_settings() -> Settings:
     if bool(supabase_url) != bool(supabase_secret_key):
         raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured together")
     if supabase_url:
-        parsed = urllib.parse.urlparse(supabase_url)
+        parsed = urlparse(supabase_url)
         if parsed.scheme != "https" or not parsed.netloc.endswith(".supabase.co"):
             raise ValueError("SUPABASE_URL must be an HTTPS Supabase project URL")
 
